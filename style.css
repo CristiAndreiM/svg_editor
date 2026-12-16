@@ -1,0 +1,36 @@
+body {
+    margin: 0;
+    height: 100vh;
+    display: flex;
+    flex-direction: column;
+}
+
+#toolbar {
+    display: flex;
+    gap: 8px;
+    padding: 8px;
+    background-color: #eeeeee;
+}
+
+main {
+    flex: 1;
+    display: flex;
+}
+
+#canvas-container {
+    flex : 1
+}
+
+#properties {
+    width: 220px;
+    display: flex;
+    flex-direction: column;
+    padding: 8px;
+    background-color: aliceblue;
+    gap: 8px;
+}
+
+.active {
+    background-color: steelblue;
+    color: white;
+}

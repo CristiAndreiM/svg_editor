@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SVG Editor</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <header id="toolbar">
+        <button type="button" data-tool="select">Select</button>
+        <button type="button" data-tool="line">Line</button>
+        <button type="button" data-tool="rect">Rect</button>
+        <button type="button" data-tool="ellipse">Ellipse</button>
+        <button type="button" data-tool="path">Path</button>
+    </header>
+
+    <main>
+        <div id="canvas-container"></div>
+
+        <aside id="properties">
+            <label for="stroke-color">Stroke color</label>
+            <input type="color" id="stroke-color">
+
+            <label for="stroke-width">Stroke width</label>
+            <input type="number" id="stroke-width"
+            min="1" value="2">
+            <label for="fill-color">Fill color</label>
+            <input type="color" id="fill-color">
+        </aside>
+    </main>
+    <script type="module" src="main.js"></script>
+</body>
+</html>
