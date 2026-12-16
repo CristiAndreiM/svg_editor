@@ -1,3 +1,7 @@
+import { SvgEditor } from "./modules/svg-editor.js";
+const container = document.getElementById('canvas-container');
+const editor = new SvgEditor(container);
+
 const toolButtons = document.querySelectorAll('[data-tool]')
 
 toolButtons.forEach((button) => {
