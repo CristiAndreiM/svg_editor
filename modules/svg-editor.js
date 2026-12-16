@@ -5,6 +5,9 @@ export class SvgEditor {
     #overlay;
     #startPoint;
     #currentShape = null;
+    #strokeColor = '#000000';
+    #strokeWidth = 2;
+    #tool = 'rect';
 
     /** @param {HTMLElement} container */
     constructor(container) {
@@ -39,8 +42,9 @@ export class SvgEditor {
     #bindEvents() {
         this.#svg.addEventListener('pointerdown', (event) => {
             const point = this.#getPoint(event);
+            if (!['line', 'rect', 'ellipse'].includes(this.#tool)) return;
             this.#startPoint = point;
-            this.#currentShape = this.#createRect(point.x, point.y);
+            this.#currentShape = this.#createShape(point.x, point.y);
             this.#svg.setPointerCapture(event.pointerId);
         });
 
@@ -48,10 +52,20 @@ export class SvgEditor {
             if(!this.#currentShape) return;
             const point = this.#getPoint(event);
 
-            this.#currentShape.setAttribute('x', Math.min(this.#startPoint.x, point.x));
-            this.#currentShape.setAttribute('y', Math.min(this.#startPoint.y, point.y));
-            this.#currentShape.setAttribute('width', Math.abs(this.#startPoint.x - point.x));
-            this.#currentShape.setAttribute('height', Math.abs(this.#startPoint.y  -point.y));
+            if(this.#tool === 'rect') {
+                this.#currentShape.setAttribute('x', Math.min(this.#startPoint.x, point.x));
+                this.#currentShape.setAttribute('y', Math.min(this.#startPoint.y, point.y));
+                this.#currentShape.setAttribute('width', Math.abs(this.#startPoint.x - point.x));
+                this.#currentShape.setAttribute('height', Math.abs(this.#startPoint.y  -point.y));
+            } else if (this.#tool === 'line') {
+                this.#currentShape.setAttribute('x2', point.x);
+                this.#currentShape.setAttribute('y2', point.y);
+            } else if (this.#tool === 'ellipse') {
+                this.#currentShape.setAttribute('cx', (this.#startPoint.x + point.x) / 2);
+                this.#currentShape.setAttribute('cy', (this.#startPoint.y + point.y) / 2);
+                this.#currentShape.setAttribute('rx', Math.abs(point.x - this.#startPoint.x) / 2);
+                this.#currentShape.setAttribute('ry', Math.abs(point.y - this.#startPoint.y) / 2);
+            }
         });
 
         this.#svg.addEventListener('pointerup', () => {
@@ -59,13 +73,38 @@ export class SvgEditor {
         })
     }
 
-    #createRect(x, y) {
-        const rect = document.createElementNS(this.#svgns, 'rect');
-        rect.setAttribute('x', x);
-        rect.setAttribute('y', y);
-        rect.setAttribute('fill', 'none');
-        rect.setAttribute('stroke', 'black');
-        this.#drawing.appendChild(rect);
-        return rect;
+    #createShape(x, y) {
+        const shape = document.createElementNS(this.#svgns, this.#tool);
+        shape.setAttribute('fill', 'none');
+        shape.setAttribute('stroke', this.#strokeColor);
+        shape.setAttribute('stroke-width', this.#strokeWidth);
+
+        if(this.#tool === 'rect') {
+            shape.setAttribute('x', x);
+            shape.setAttribute('y', y);
+        }
+        else if(this.#tool === 'line') {
+            shape.setAttribute('x1', x);
+            shape.setAttribute('y1', y);
+            shape.setAttribute('x2', x);
+            shape.setAttribute('y2', y);
+        }
+        this.#drawing.appendChild(shape);
+        return shape;
+    }
+
+    /** @param {string} tool */
+    setTool(tool ) {
+        this.#tool = tool;
+    }
+
+    /** @param {string} color */
+    setStrokeColor(color) {
+        this.#strokeColor = color;
+    }
+
+    /** @param {number} width*/
+    setStrokeWidth(width) {
+        this.#strokeWidth = width;
     }
 }
