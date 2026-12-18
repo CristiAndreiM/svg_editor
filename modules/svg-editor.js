@@ -8,6 +8,10 @@ export class SvgEditor {
     #strokeColor = '#000000';
     #strokeWidth = 2;
     #tool = 'select';
+    #dragStart = null;
+    #dragOrigin = { x: 0, y: 0};
+    #dragMoved = false;
+
     /** @type  {string[]} */
     #history = [];
     #selected = null;
@@ -41,12 +45,25 @@ export class SvgEditor {
         };
     }
 
+    #getTranslate(shape) {
+        const transform = shape.transform.baseVal.consolidate();
+        return transform
+            ? { x: transform.matrix.e, y: transform.matrix.f }
+            : { x: 0, y: 0};
+    }
     #bindEvents() {
         this.#svg.addEventListener('pointerdown', (event) => {
             if(event.button != 0) return;
             const point = this.#getPoint(event);
             if (this.#tool === 'select') {
                 this.#select(event.target);
+                if(this.#selected) {
+                    this.#dragStart = point;
+                    this.#dragOrigin = this.#getTranslate(this.#selected);
+                    this.#dragMoved = false;
+                    this.#svg.setPointerCapture(event.pointerId);
+                }
+                return;
             }
             if (!['line', 'rect', 'ellipse'].includes(this.#tool)) return;
             this.#startPoint = point;
@@ -56,6 +73,11 @@ export class SvgEditor {
         });
 
         this.#svg.addEventListener('pointermove', (event) => {
+            if(this.#dragStart) {
+                this.#moveSelected(this.#getPoint(event));
+                return;
+            }
+
             if(!this.#currentShape) return;
             const point = this.#getPoint(event);
 
@@ -76,6 +98,7 @@ export class SvgEditor {
         });
 
         this.#svg.addEventListener('pointerup', (event) => {
+            this.#dragStart = null;
             if(!this.#currentShape) return;
             const point = this.#getPoint(event);
             if(point.x === this.#startPoint.x && point.y === this.#startPoint.y) {
@@ -86,6 +109,18 @@ export class SvgEditor {
         })
     }
 
+    /** @param {{x: number, y: number}} point */
+    #moveSelected(point) {
+        let dx = point.x - this.#dragStart.x;
+        let dy = point.y - this.#dragStart.y;
+        if(!dx && !dy) return;
+        if(!this.#dragMoved) {
+            this.#saveState();
+            this.#dragMoved = true;
+        }
+        this.#selected.setAttribute('transform', `translate(${this.#dragOrigin.x + dx}, ${this.#dragOrigin.y + dy})`);
+
+    }
     #createShape(x, y) {
         const shape = document.createElementNS(this.#svgns, this.#tool);
         shape.setAttribute('fill', 'none');
@@ -143,7 +178,7 @@ export class SvgEditor {
     /** @param {string} color*/
     setFillColor(color) {
         if(!this.#selected) return;
-        this.#saveState;
+        this.#saveState();
         this.#selected.setAttribute('fill', color);
     }
     /** @param {string} tool */
