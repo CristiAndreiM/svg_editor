@@ -30,6 +30,9 @@ main {
     gap: 8px;
 }
 
+#drawing * {
+    pointer-events: all;
+}
 .active {
     background-color: steelblue;
     color: white;

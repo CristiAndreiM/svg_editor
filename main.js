@@ -13,16 +13,19 @@ toolButtons.forEach((button) => {
 
         button.classList.add('active');
         editor.setTool(button.dataset.tool);
-        console.log(button.dataset.tool);
     });
 });
 
-document.getElementById('stroke-color').addEventListener('input', (event) => {
+document.getElementById('stroke-color').addEventListener('change', (event) => {
     editor.setStrokeColor(event.target.value);
 });
 
 document.getElementById('stroke-width').addEventListener('change', (event) => {
     editor.setStrokeWidth(Number(event.target.value));
+});
+
+document.getElementById('fill-color').addEventListener('change', (event) => {
+    editor.setFillColor(event.target.value);
 });
 
 document.getElementById('undo').addEventListener('click', () => {

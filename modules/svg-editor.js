@@ -7,7 +7,7 @@ export class SvgEditor {
     #currentShape = null;
     #strokeColor = '#000000';
     #strokeWidth = 2;
-    #tool = 'rect';
+    #tool = 'select';
     /** @type  {string[]} */
     #history = [];
     #selected = null;
@@ -107,7 +107,9 @@ export class SvgEditor {
     }
 
     #saveState() { 
+        this.#selected?.removeAttribute('stroke-dasharray');
         this.#history.push(this.#drawing.innerHTML);
+        this.#selected?.setAttribute('stroke-dasharray', '6');
     }
 
     #select(element) {
@@ -130,14 +132,24 @@ export class SvgEditor {
     /** @param {number} steps how many operations to cancel*/
     undo(steps = 1) {
         for(let i = 0; i < steps; i++) {
-            if(this.#history.length == 0) return;
+            if(this.#history.length == 0) break;
             else {
                 this.#drawing.innerHTML = this.#history.pop();
             }
         }
+        this.#selected = null;
+    }
+
+    /** @param {string} color*/
+    setFillColor(color) {
+        if(!this.#selected) return;
+        this.#saveState;
+        this.#selected.setAttribute('fill', color);
     }
     /** @param {string} tool */
     setTool(tool ) {
+        this.#selected?.removeAttribute('stroke-dasharray');
+        this.#selected = null;
         this.#tool = tool;
     }
 
