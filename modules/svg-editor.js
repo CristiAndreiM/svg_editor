@@ -120,7 +120,64 @@ export class SvgEditor {
         });
     }
 
+    /** @returns {string} a standalone SVG document with the current drawing */
+    #buildSvgMarkup() {
+        const { width, height } = this.#svg.getBoundingClientRect();
+        return `<svg xmlns="${this.#svgns}" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">${this.#serialize()}</svg>`;
+    }
     /** @param {{x: number, y: number}} point */
+
+    /**
+     *  @param {Blob} blob
+     *  @param {string} filename
+     */
+    #download(blob, filename) {
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = filename;
+        link.click();
+        URL.revokeObjectURL(url);
+    }
+
+    exportSvg() {
+        const markup = this.#buildSvgMarkup();
+        const blob = new Blob([markup], { type: 'image/svg+xml'});
+        this.#download(blob, 'drawing.svg');
+    }
+
+    /** @param {'image/png' | 'image/jpeg'} type */
+    async exportRaster(type = 'image/png') {
+        const svgBlob = new Blob([this.#buildSvgMarkup()], { type: 'image/svg+xml' });
+        const url = URL.createObjectURL(svgBlob);
+
+        try {
+            const image = new Image();
+            image.src = url;
+            await image.decode();
+
+            const canvas = document.createElement('canvas');
+            canvas.width = image.naturalWidth;
+            canvas.height = image.naturalHeight;
+            const context = canvas.getContext('2d');
+
+            context.fillStyle = '#ffffff';
+            context.fillRect(0, 0, canvas.width, canvas.height);
+
+            context.drawImage(image, 0, 0);
+
+            const filename = type === 'image/jpeg' ? 'drawing.jpg' : 'drawing.png';
+            canvas.toBlob((blob) => {
+                if (blob) {
+                    this.#download(blob, filename);
+                }
+            }, type);
+        } catch (error) {
+            console.warn('Could not export the drawing: ', error);
+        } finally {
+            URL.revokeObjectURL(url);
+        }
+    }
     #moveSelected(point) {
         let dx = point.x - this.#dragStart.x;
         let dy = point.y - this.#dragStart.y;

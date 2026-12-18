@@ -36,6 +36,18 @@ document.getElementById('undo').addEventListener('click', () => {
 
 document.getElementById('delete').addEventListener('click', () => {
     editor.deleteSelected();
+});
+
+document.getElementById('save-svg').addEventListener('click', () => {
+    editor.exportSvg();
+});
+
+document.getElementById('export-png').addEventListener('click', () => {
+    editor.exportRaster('image/png');
+})
+
+document.getElementById('export-jpeg').addEventListener('click', () => {
+    editor.exportRaster('image/jpeg');
 })
 document.addEventListener('keydown', (event) => {
     if(event.ctrlKey && event.key === 'z') {
