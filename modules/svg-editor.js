@@ -10,7 +10,7 @@ export class SvgEditor {
     #tool = 'rect';
     /** @type  {string[]} */
     #history = [];
-
+    #selected = null;
     /** @param {HTMLElement} container */
     constructor(container) {
         this.#svg = document.createElementNS(this.#svgns, 'svg');
@@ -45,6 +45,9 @@ export class SvgEditor {
         this.#svg.addEventListener('pointerdown', (event) => {
             if(event.button != 0) return;
             const point = this.#getPoint(event);
+            if (this.#tool === 'select') {
+                this.#select(event.target);
+            }
             if (!['line', 'rect', 'ellipse'].includes(this.#tool)) return;
             this.#startPoint = point;
             this.#saveState();
@@ -72,7 +75,13 @@ export class SvgEditor {
             }
         });
 
-        this.#svg.addEventListener('pointerup', () => {
+        this.#svg.addEventListener('pointerup', (event) => {
+            if(!this.#currentShape) return;
+            const point = this.#getPoint(event);
+            if(point.x === this.#startPoint.x && point.y === this.#startPoint.y) {
+                this.#currentShape.remove();
+                this.#history.pop();
+            }
             this.#currentShape = null;
         })
     }
@@ -101,6 +110,23 @@ export class SvgEditor {
         this.#history.push(this.#drawing.innerHTML);
     }
 
+    #select(element) {
+        this.#selected?.removeAttribute('stroke-dasharray');
+
+        if(this.#drawing.contains(element) && element !== this.#drawing) {
+            this.#selected = element;
+            this.#selected.setAttribute('stroke-dasharray', '6');
+        } else {
+            this.#selected = null;
+        }
+    }
+
+    deleteSelected() {
+        if(!this.#selected) return;
+        this.#saveState();
+        this.#selected.remove();
+        this.#selected = null;
+    }
     /** @param {number} steps how many operations to cancel*/
     undo(steps = 1) {
         for(let i = 0; i < steps; i++) {
@@ -118,10 +144,16 @@ export class SvgEditor {
     /** @param {string} color */
     setStrokeColor(color) {
         this.#strokeColor = color;
+        if(!this.#selected) return;
+        this.#saveState();
+        this.#selected.setAttribute('stroke', color);
     }
 
     /** @param {number} width*/
     setStrokeWidth(width) {
         this.#strokeWidth = width;
+        if(!this.#selected) return;
+        this.#saveState();
+        this.#selected.setAttribute('stroke-width', width);
     }
 }

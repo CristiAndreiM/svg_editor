@@ -21,7 +21,7 @@ document.getElementById('stroke-color').addEventListener('input', (event) => {
     editor.setStrokeColor(event.target.value);
 });
 
-document.getElementById('stroke-width').addEventListener('input', (event) => {
+document.getElementById('stroke-width').addEventListener('change', (event) => {
     editor.setStrokeWidth(Number(event.target.value));
 });
 
@@ -31,9 +31,18 @@ document.getElementById('undo').addEventListener('click', () => {
     editor.undo(Number(undo_steps.value));
 });
 
+document.getElementById('delete').addEventListener('click', () => {
+    editor.deleteSelected();
+})
 document.addEventListener('keydown', (event) => {
     if(event.ctrlKey && event.key === 'z') {
         event.preventDefault();
         editor.undo();
+    }
+});
+
+document.addEventListener('keydown', (event) => {
+    if (event.key === 'Delete') {
+        editor.deleteSelected();
     }
 })
