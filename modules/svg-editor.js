@@ -68,7 +68,7 @@ export class SvgEditor {
             const point = this.#getPoint(event);
             if (this.#tool === 'path') {
                 if(!this.#currentPath) {
-                    this.#saveState();
+                    this.#dragMoved = false;
                     this.#pathPoints = [point];
                     this.#currentPath = this.#createShape(point.x, point.y);
                     this.#updatePath();
@@ -111,7 +111,7 @@ export class SvgEditor {
             if (this.#dragHandleIndex !== null) {
                 const point = this.#getPoint(event);
                 const offset = this.#getTranslate(this.#selected);
-                this.#editPoints[this.#dragHandleIndex] = { x: point.x - offset.x, y: point.y - offset,y};
+                this.#editPoints[this.#dragHandleIndex] = { x: point.x - offset.x, y: point.y - offset.y};
                 const d = this.#editPoints
                             .map((p, idx) => `${idx === 0 ? 'M' : 'L'} ${p.x} ${p.y}`)
                             .join(' ');
@@ -147,13 +147,15 @@ export class SvgEditor {
         });
 
         this.#svg.addEventListener('dblclick', () => {
-            if(this.#tool === 'path') {
-                this.finishPath();
-            }
+            if(this.#tool === 'path') return;
+            this.#pathPoints.pop();
+            this.finishPath();
         });
         this.#svg.addEventListener('pointerup', (event) => {
             if (this.#dragHandleIndex !== null) {
                 this.#dragHandleIndex = null;
+                if(this.#dragMoved)
+                    this.#persist();
                 this.#persist();
                 return;
             }
@@ -180,7 +182,7 @@ export class SvgEditor {
         if (!this.#selected || this.#selected.tagName !== 'path') return;
 
         const d = this.#selected.getAttribute('d') || '';
-        const coords = d.match(/-?d+(\.\d+)?/g)?.map(Number) || [];
+        const coords = d.match(/-?\d+(\.\d+)?/g)?.map(Number) || [];
         const offset = this.#getTranslate(this.#selected);
 
         for(let i = 0; i < coords.length; i += 2) {
@@ -203,7 +205,6 @@ export class SvgEditor {
         const { width, height } = this.#svg.getBoundingClientRect();
         return `<svg xmlns="${this.#svgns}" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">${this.#serialize()}</svg>`;
     }
-    /** @param {{x: number, y: number}} point */
 
     /**
      *  @param {Blob} blob
@@ -278,6 +279,8 @@ export class SvgEditor {
         this.#pathPoints = [];
         this.#persist();
     }
+
+    /** @param {{x: number, y: number}} point */
     #moveSelected(point) {
         let dx = point.x - this.#dragStart.x;
         let dy = point.y - this.#dragStart.y;
@@ -336,17 +339,21 @@ export class SvgEditor {
         } else {
             this.#selected = null;
         }
+        this.#renderPathHandles();
     }
 
     deleteSelected() {
         if(!this.#selected) return;
-        this.#persist();
         this.#saveState();
         this.#selected.remove();
+        this.#persist();
         this.#selected = null;
+        this.undo = null;
+        this.setTool = null;
     }
     /** @param {number} steps how many operations to cancel*/
     undo(steps = 1) {
+        this.finishPath();
         for(let i = 0; i < steps; i++) {
             if(this.#history.length == 0) break;
             else {
@@ -360,9 +367,9 @@ export class SvgEditor {
     /** @param {string} color*/
     setFillColor(color) {
         if(!this.#selected) return;
-        this.#persist();
         this.#saveState();
         this.#selected.setAttribute('fill', color);
+        this.#persist();
     }
     /** @param {string} tool */
     setTool(tool ) {
@@ -376,17 +383,17 @@ export class SvgEditor {
     setStrokeColor(color) {
         this.#strokeColor = color;
         if(!this.#selected) return;
-        this.#persist();
         this.#saveState();
         this.#selected.setAttribute('stroke', color);
+         this.#persist();
     }
 
     /** @param {number} width*/
     setStrokeWidth(width) {
         this.#strokeWidth = width;
         if(!this.#selected) return;
-        this.#persist();
         this.#saveState();
         this.#selected.setAttribute('stroke-width', width);
+        this.#persist();
     }
 }
