@@ -68,7 +68,7 @@ export class SvgEditor {
             const point = this.#getPoint(event);
             if (this.#tool === 'path') {
                 if(!this.#currentPath) {
-                    this.#dragMoved = false;
+                    this.#saveState();
                     this.#pathPoints = [point];
                     this.#currentPath = this.#createShape(point.x, point.y);
                     this.#updatePath();
@@ -82,7 +82,7 @@ export class SvgEditor {
             if (this.#tool === 'select') {
                 if( this.#overlay.contains(event.target) && event.target.tagName === 'circle') {
                     this.#dragHandleIndex = Number(event.target.dataset.index);
-                    this.#saveState();
+                    this.#dragMoved = false;
                     this.#svg.setPointerCapture(event.pointerId);
                     return;
                 }
@@ -109,6 +109,11 @@ export class SvgEditor {
             }
 
             if (this.#dragHandleIndex !== null) {
+                 if (!this.#dragMoved) {
+                    this.#saveState();
+                    this.#dragMoved = true;
+                }
+
                 const point = this.#getPoint(event);
                 const offset = this.#getTranslate(this.#selected);
                 this.#editPoints[this.#dragHandleIndex] = { x: point.x - offset.x, y: point.y - offset.y};
@@ -147,7 +152,7 @@ export class SvgEditor {
         });
 
         this.#svg.addEventListener('dblclick', () => {
-            if(this.#tool === 'path') return;
+            if(this.#tool !== 'path') return;
             this.#pathPoints.pop();
             this.finishPath();
         });
@@ -156,7 +161,6 @@ export class SvgEditor {
                 this.#dragHandleIndex = null;
                 if(this.#dragMoved)
                     this.#persist();
-                this.#persist();
                 return;
             }
            if (this.#dragStart) {
@@ -191,7 +195,7 @@ export class SvgEditor {
 
             const circle = document.createElementNS(this.#svgns, 'circle');
             circle.setAttribute('cx', pt.x + offset.x);
-            circle.setAttribute('cx', pt.y + offset.y);
+            circle.setAttribute('cy', pt.y + offset.y);
             circle.setAttribute('r', 5);
             circle.setAttribute('fill', 'white');
             circle.setAttribute('stroke', 'steelblue');
@@ -290,7 +294,7 @@ export class SvgEditor {
             this.#dragMoved = true;
         }
         this.#selected.setAttribute('transform', `translate(${this.#dragOrigin.x + dx}, ${this.#dragOrigin.y + dy})`);
-
+        this.#renderPathHandles();
     }
     #createShape(x, y) {
         const shape = document.createElementNS(this.#svgns, this.#tool);
@@ -348,8 +352,7 @@ export class SvgEditor {
         this.#selected.remove();
         this.#persist();
         this.#selected = null;
-        this.undo = null;
-        this.setTool = null;
+        this.#renderPathHandles();
     }
     /** @param {number} steps how many operations to cancel*/
     undo(steps = 1) {
@@ -362,6 +365,7 @@ export class SvgEditor {
         }
         this.#persist();
         this.#selected = null;
+        this.#renderPathHandles();
     }
 
     /** @param {string} color*/
@@ -376,6 +380,7 @@ export class SvgEditor {
         this.finishPath();
         this.#selected?.removeAttribute('stroke-dasharray');
         this.#selected = null;
+        this.#renderPathHandles();
         this.#tool = tool;
     }
 
