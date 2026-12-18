@@ -24,3 +24,16 @@ document.getElementById('stroke-color').addEventListener('input', (event) => {
 document.getElementById('stroke-width').addEventListener('input', (event) => {
     editor.setStrokeWidth(Number(event.target.value));
 });
+
+document.getElementById('undo').addEventListener('click', () => {
+    const undo_steps = document.getElementById('undo-steps');
+
+    editor.undo(Number(undo_steps.value));
+});
+
+document.addEventListener('keydown', (event) => {
+    if(event.ctrlKey && event.key === 'z') {
+        event.preventDefault();
+        editor.undo();
+    }
+})

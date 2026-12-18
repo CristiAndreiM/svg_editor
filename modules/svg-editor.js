@@ -8,6 +8,8 @@ export class SvgEditor {
     #strokeColor = '#000000';
     #strokeWidth = 2;
     #tool = 'rect';
+    /** @type  {string[]} */
+    #history = [];
 
     /** @param {HTMLElement} container */
     constructor(container) {
@@ -41,9 +43,11 @@ export class SvgEditor {
 
     #bindEvents() {
         this.#svg.addEventListener('pointerdown', (event) => {
+            if(event.button != 0) return;
             const point = this.#getPoint(event);
             if (!['line', 'rect', 'ellipse'].includes(this.#tool)) return;
             this.#startPoint = point;
+            this.#saveState();
             this.#currentShape = this.#createShape(point.x, point.y);
             this.#svg.setPointerCapture(event.pointerId);
         });
@@ -93,6 +97,19 @@ export class SvgEditor {
         return shape;
     }
 
+    #saveState() { 
+        this.#history.push(this.#drawing.innerHTML);
+    }
+
+    /** @param {number} steps how many operations to cancel*/
+    undo(steps = 1) {
+        for(let i = 0; i < steps; i++) {
+            if(this.#history.length == 0) return;
+            else {
+                this.#drawing.innerHTML = this.#history.pop();
+            }
+        }
+    }
     /** @param {string} tool */
     setTool(tool ) {
         this.#tool = tool;
