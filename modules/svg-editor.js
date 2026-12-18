@@ -1,3 +1,4 @@
+const STORAGE_KEY = 'svg-editor-drawing';
 export class SvgEditor {
     #svgns='http://www.w3.org/2000/svg';
     #svg;
@@ -30,6 +31,10 @@ export class SvgEditor {
         this.#svg.appendChild(this.#drawing);
         this.#svg.appendChild(this.#overlay);
         container.appendChild(this.#svg);
+        const saved = localStorage.getItem(STORAGE_KEY);
+        if(saved) {
+            this.#drawing.innerHTML = saved;
+        }
         this.#bindEvents();
     }
 
@@ -98,15 +103,21 @@ export class SvgEditor {
         });
 
         this.#svg.addEventListener('pointerup', (event) => {
-            this.#dragStart = null;
-            if(!this.#currentShape) return;
-            const point = this.#getPoint(event);
-            if(point.x === this.#startPoint.x && point.y === this.#startPoint.y) {
+           if (this.#dragStart) {
+                this.#dragStart = null;
+                if (this.#dragMoved) this.#persist();
+                return;
+           }
+           if (!this.#currentShape) return;
+
+           const point = this.#getPoint(event);
+           if (point.x === this.#startPoint.x && point.y === this.#startPoint.y) {
                 this.#currentShape.remove();
                 this.#history.pop();
-            }
-            this.#currentShape = null;
-        })
+           }
+           this.#currentShape = null;
+           this.#persist();
+        });
     }
 
     /** @param {{x: number, y: number}} point */
@@ -141,10 +152,22 @@ export class SvgEditor {
         return shape;
     }
 
-    #saveState() { 
+    #persist() {
+        try{
+            localStorage.setItem(STORAGE_KEY, this.#serialize());
+        } catch (error) {
+            console.warn('Could not save the drawing: ', error);
+        }
+        
+    }
+    #serialize() {
         this.#selected?.removeAttribute('stroke-dasharray');
-        this.#history.push(this.#drawing.innerHTML);
+        const markup = this.#drawing.innerHTML;
         this.#selected?.setAttribute('stroke-dasharray', '6');
+        return markup;
+    }
+    #saveState() { 
+       this.#history.push(this.#serialize());
     }
 
     #select(element) {
@@ -160,6 +183,7 @@ export class SvgEditor {
 
     deleteSelected() {
         if(!this.#selected) return;
+        this.#persist();
         this.#saveState();
         this.#selected.remove();
         this.#selected = null;
@@ -172,12 +196,14 @@ export class SvgEditor {
                 this.#drawing.innerHTML = this.#history.pop();
             }
         }
+        this.#persist();
         this.#selected = null;
     }
 
     /** @param {string} color*/
     setFillColor(color) {
         if(!this.#selected) return;
+        this.#persist();
         this.#saveState();
         this.#selected.setAttribute('fill', color);
     }
@@ -192,6 +218,7 @@ export class SvgEditor {
     setStrokeColor(color) {
         this.#strokeColor = color;
         if(!this.#selected) return;
+        this.#persist();
         this.#saveState();
         this.#selected.setAttribute('stroke', color);
     }
@@ -200,6 +227,7 @@ export class SvgEditor {
     setStrokeWidth(width) {
         this.#strokeWidth = width;
         if(!this.#selected) return;
+        this.#persist();
         this.#saveState();
         this.#selected.setAttribute('stroke-width', width);
     }
