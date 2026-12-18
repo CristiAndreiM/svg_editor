@@ -22,7 +22,7 @@ export class SvgEditor {
     #editPoints = [];
     #dragHandleIndex = null;
 
-    /** @param {HTMLElement} container */
+    /** @param {HTMLElement} container The element that will hold the editor. */
     constructor(container) {
         this.#svg = document.createElementNS(this.#svgns, 'svg');
         this.#svg.setAttribute('width', '100%');
@@ -36,6 +36,7 @@ export class SvgEditor {
  
         this.#svg.appendChild(this.#drawing);
         this.#svg.appendChild(this.#overlay);
+        this.#svg.dataset.activeTool = this.#tool;
         container.appendChild(this.#svg);
         const saved = localStorage.getItem(STORAGE_KEY);
         if(saved) {
@@ -56,12 +57,19 @@ export class SvgEditor {
         };
     }
 
+    /**
+     * Reads the translation applied to a shape when it was moved.
+     * @param {SVGGraphicsElement} shape
+     * @returns {{x: number, y: number}} the offset, or (0, 0) if the shape was never moved
+     */
     #getTranslate(shape) {
         const transform = shape.transform.baseVal.consolidate();
         return transform
             ? { x: transform.matrix.e, y: transform.matrix.f }
             : { x: 0, y: 0};
     }
+
+    /** Subscribes to the pointer events used by all the tools. */
     #bindEvents() {
         this.#svg.addEventListener('pointerdown', (event) => {
             if(event.button != 0) return;
@@ -76,6 +84,7 @@ export class SvgEditor {
                     this.#pathPoints.push(point);
                     this.#updatePath();
                 }
+                this.#renderPathMarkers();
                 return;
             }
            
@@ -223,6 +232,7 @@ export class SvgEditor {
         URL.revokeObjectURL(url);
     }
 
+    /** Downloads the drawing as drawing.svg. */
     exportSvg() {
         const markup = this.#buildSvgMarkup();
         const blob = new Blob([markup], { type: 'image/svg+xml'});
@@ -262,6 +272,10 @@ export class SvgEditor {
         }
     }
 
+    /**
+     * Rewrites the path that is being drawn.
+     * @param {{x: number, y: number}|null} [previewPoint] An extra point that follows the cursor.
+     */
     #updatePath(previewPoint = null) {
         if(!this.#currentPath) return;
         const allPoints = previewPoint ? [...this.#pathPoints, previewPoint] : this.#pathPoints;
@@ -271,6 +285,7 @@ export class SvgEditor {
         this.#currentPath.setAttribute('d', d);
     }
 
+    /** Ends the path being drawn. A path with fewer than two points is discarded. */
     finishPath() {
         if (!this.#currentPath) return;
         if (this.#pathPoints.length < 2) {
@@ -281,10 +296,14 @@ export class SvgEditor {
         }
         this.#currentPath = null;
         this.#pathPoints = [];
+        this.#overlay.replaceChildren();
         this.#persist();
     }
 
-    /** @param {{x: number, y: number}} point */
+    /**
+     * Moves the selected shape while it is dragged.
+     * @param {{x: number, y: number}} point The current pointer position.
+     */
     #moveSelected(point) {
         let dx = point.x - this.#dragStart.x;
         let dy = point.y - this.#dragStart.y;
@@ -296,6 +315,13 @@ export class SvgEditor {
         this.#selected.setAttribute('transform', `translate(${this.#dragOrigin.x + dx}, ${this.#dragOrigin.y + dy})`);
         this.#renderPathHandles();
     }
+
+    /**
+     * Creates a shape named after the active tool and adds it to the drawing.
+     * @param {number} x The x coordinate of the starting point.
+     * @param {number} y The y coordinate of the starting point.
+     * @returns {SVGElement} The new shape.
+     */
     #createShape(x, y) {
         const shape = document.createElementNS(this.#svgns, this.#tool);
         shape.setAttribute('fill', 'none');
@@ -316,6 +342,7 @@ export class SvgEditor {
         return shape;
     }
 
+    /** Saves the current drawing in localStorage. */
     #persist() {
         try{
             localStorage.setItem(STORAGE_KEY, this.#serialize());
@@ -324,16 +351,46 @@ export class SvgEditor {
         }
         
     }
+
+    /** Shows a small dot for every point of the path that is being drawn. */
+    #renderPathMarkers() {
+        this.#overlay.replaceChildren(...this.#pathPoints.map((point) => {
+            const marker = document.createElementNS(this.#svgns, 'circle');
+            marker.setAttribute('cx', point.x);
+            marker.setAttribute('cy', point.y);
+            marker.setAttribute('r', 4);
+            marker.setAttribute('fill', 'steelblue');
+            return marker;
+        }));
+    }
+
+    /** Removes every shape. The operation can be undone. */
+    clear() {
+        this.finishPath();
+        this.#saveState();
+        this.#drawing.replaceChildren();
+        this.#selected = null;
+        this.#renderPathHandles();
+        this.#persist();
+    }
+
+    /** @returns {string} The markup of the drawing, without the selection highlight. */
     #serialize() {
         this.#selected?.removeAttribute('stroke-dasharray');
         const markup = this.#drawing.innerHTML;
         this.#selected?.setAttribute('stroke-dasharray', '6');
         return markup;
     }
+
+    /** Stores a snapshot of the drawing for undo. Call it before every change. */
     #saveState() { 
        this.#history.push(this.#serialize());
     }
 
+    /**
+     * Selects the clicked shape, or clears the selection when something else is clicked.
+     * @param {EventTarget | null} element The element under the pointer.
+     */
     #select(element) {
         this.#selected?.removeAttribute('stroke-dasharray');
 
@@ -346,6 +403,7 @@ export class SvgEditor {
         this.#renderPathHandles();
     }
 
+    /** Deletes the selected shape. The operation can be undone. */
     deleteSelected() {
         if(!this.#selected) return;
         this.#saveState();
@@ -368,7 +426,7 @@ export class SvgEditor {
         this.#renderPathHandles();
     }
 
-    /** @param {string} color*/
+    /** @param {string} color The fill color of the selected shape. */
     setFillColor(color) {
         if(!this.#selected) return;
         this.#saveState();
@@ -382,6 +440,7 @@ export class SvgEditor {
         this.#selected = null;
         this.#renderPathHandles();
         this.#tool = tool;
+        this.#svg.dataset.activeTool = tool;
     }
 
     /** @param {string} color */

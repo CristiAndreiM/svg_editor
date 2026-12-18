@@ -42,3 +42,17 @@ main {
     cursor: pointer;
     pointer-events: all;
 }
+
+#canvas-container svg {
+    cursor: crosshair;
+}
+
+#canvas-container svg[data-active-tool="select"] {
+    cursor: default;
+}
+
+#help {
+    margin-top: auto;
+    font-size: 0.9rem;
+    color: #444444;
+}
