@@ -37,3 +37,8 @@ main {
     background-color: steelblue;
     color: white;
 }
+
+#overlay circle {
+    cursor: pointer;
+    pointer-events: all;
+}

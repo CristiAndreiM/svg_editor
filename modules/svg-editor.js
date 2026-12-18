@@ -12,10 +12,16 @@ export class SvgEditor {
     #dragStart = null;
     #dragOrigin = { x: 0, y: 0};
     #dragMoved = false;
-
+    #currentPath = null;
+    /** @type {{x: number, y: number}[]} */
+    #pathPoints = [];
     /** @type  {string[]} */
     #history = [];
     #selected = null;
+    /** @type {{x: number, y: number}[]} */
+    #editPoints = [];
+    #dragHandleIndex = null;
+
     /** @param {HTMLElement} container */
     constructor(container) {
         this.#svg = document.createElementNS(this.#svgns, 'svg');
@@ -60,7 +66,26 @@ export class SvgEditor {
         this.#svg.addEventListener('pointerdown', (event) => {
             if(event.button != 0) return;
             const point = this.#getPoint(event);
+            if (this.#tool === 'path') {
+                if(!this.#currentPath) {
+                    this.#saveState();
+                    this.#pathPoints = [point];
+                    this.#currentPath = this.#createShape(point.x, point.y);
+                    this.#updatePath();
+                } else {
+                    this.#pathPoints.push(point);
+                    this.#updatePath();
+                }
+                return;
+            }
+           
             if (this.#tool === 'select') {
+                if( this.#overlay.contains(event.target) && event.target.tagName === 'circle') {
+                    this.#dragHandleIndex = Number(event.target.dataset.index);
+                    this.#saveState();
+                    this.#svg.setPointerCapture(event.pointerId);
+                    return;
+                }
                 this.#select(event.target);
                 if(this.#selected) {
                     this.#dragStart = point;
@@ -78,6 +103,25 @@ export class SvgEditor {
         });
 
         this.#svg.addEventListener('pointermove', (event) => {
+            if(this.#currentPath) {
+                this.#updatePath(this.#getPoint(event));
+                return;
+            }
+
+            if (this.#dragHandleIndex !== null) {
+                const point = this.#getPoint(event);
+                const offset = this.#getTranslate(this.#selected);
+                this.#editPoints[this.#dragHandleIndex] = { x: point.x - offset.x, y: point.y - offset,y};
+                const d = this.#editPoints
+                            .map((p, idx) => `${idx === 0 ? 'M' : 'L'} ${p.x} ${p.y}`)
+                            .join(' ');
+                this.#selected.setAttribute('d', d);
+
+                const circle = this.#overlay.children[this.#dragHandleIndex];
+                circle.setAttribute('cx', point.x);
+                circle.setAttribute('cy', point.y);
+                return;
+            }
             if(this.#dragStart) {
                 this.#moveSelected(this.#getPoint(event));
                 return;
@@ -102,7 +146,17 @@ export class SvgEditor {
             }
         });
 
+        this.#svg.addEventListener('dblclick', () => {
+            if(this.#tool === 'path') {
+                this.finishPath();
+            }
+        });
         this.#svg.addEventListener('pointerup', (event) => {
+            if (this.#dragHandleIndex !== null) {
+                this.#dragHandleIndex = null;
+                this.#persist();
+                return;
+            }
            if (this.#dragStart) {
                 this.#dragStart = null;
                 if (this.#dragMoved) this.#persist();
@@ -120,6 +174,30 @@ export class SvgEditor {
         });
     }
 
+    #renderPathHandles() {
+        this.#overlay.innerHTML = '';
+        this.#editPoints = [];
+        if (!this.#selected || this.#selected.tagName !== 'path') return;
+
+        const d = this.#selected.getAttribute('d') || '';
+        const coords = d.match(/-?d+(\.\d+)?/g)?.map(Number) || [];
+        const offset = this.#getTranslate(this.#selected);
+
+        for(let i = 0; i < coords.length; i += 2) {
+            const pt = { x: coords[i], y: coords[i+1] };
+            this.#editPoints.push(pt);
+
+            const circle = document.createElementNS(this.#svgns, 'circle');
+            circle.setAttribute('cx', pt.x + offset.x);
+            circle.setAttribute('cx', pt.y + offset.y);
+            circle.setAttribute('r', 5);
+            circle.setAttribute('fill', 'white');
+            circle.setAttribute('stroke', 'steelblue');
+            circle.setAttribute('stroke-width', 2);
+            circle.dataset.index = String(this.#editPoints.length - 1);
+            this.#overlay.appendChild(circle); 
+        }
+    }
     /** @returns {string} a standalone SVG document with the current drawing */
     #buildSvgMarkup() {
         const { width, height } = this.#svg.getBoundingClientRect();
@@ -177,6 +255,28 @@ export class SvgEditor {
         } finally {
             URL.revokeObjectURL(url);
         }
+    }
+
+    #updatePath(previewPoint = null) {
+        if(!this.#currentPath) return;
+        const allPoints = previewPoint ? [...this.#pathPoints, previewPoint] : this.#pathPoints;
+        const d = allPoints
+                .map((p, index) => `${index === 0 ? 'M' : 'L'} ${p.x} ${p.y}`)
+                .join(' ');
+        this.#currentPath.setAttribute('d', d);
+    }
+
+    finishPath() {
+        if (!this.#currentPath) return;
+        if (this.#pathPoints.length < 2) {
+            this.#currentPath.remove();
+            this.#history.pop();
+        } else {
+            this.#updatePath();
+        }
+        this.#currentPath = null;
+        this.#pathPoints = [];
+        this.#persist();
     }
     #moveSelected(point) {
         let dx = point.x - this.#dragStart.x;
@@ -266,6 +366,7 @@ export class SvgEditor {
     }
     /** @param {string} tool */
     setTool(tool ) {
+        this.finishPath();
         this.#selected?.removeAttribute('stroke-dasharray');
         this.#selected = null;
         this.#tool = tool;

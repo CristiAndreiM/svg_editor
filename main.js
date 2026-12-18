@@ -60,4 +60,10 @@ document.addEventListener('keydown', (event) => {
     if (event.key === 'Delete') {
         editor.deleteSelected();
     }
+});
+
+document.addEventListener('keydown', (event) => {
+    if(event.key === 'Enter') {
+        editor.finishPath();
+    }
 })
